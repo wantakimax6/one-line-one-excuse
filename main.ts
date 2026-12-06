@@ -21,7 +21,7 @@
 // more bugs, a difficult year) and instead pushes one absurd step
 // further, in the voice of a studio statement quietly falling apart.
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const EXCUSE =
@@ -59,6 +59,17 @@ function checkLine(line: string): void {
   if (line.includes("\n") || line.includes("\r")) {
     throw new Error("Excuse must be a single line.");
   }
+  // No control characters, tabs, or doubled spaces: a tab or a double
+  // space would survive the gate's character count yet read to the
+  // judge as a formatting slip inside a studio statement.
+  if (/[\u0000-\u001f\u007f\t]/.test(line)) {
+    throw new Error(
+      "Excuse must not contain control characters or tabs.",
+    );
+  }
+  if (line.includes("  ")) {
+    throw new Error("Excuse must not contain doubled spaces.");
+  }
   // One sentence: exactly one terminal full stop, at the end, and no
   // other sentence-ending mark anywhere in the line.
   const terminators = line.match(/[.!?]/g) ?? [];
@@ -81,6 +92,14 @@ async function main(): Promise<void> {
 
   await mkdir(outputDir, { recursive: true });
   await writeFile(outputPath, EXCUSE, "utf8");
+
+  // Read the file back and confirm it holds exactly the validated
+  // line: a write that silently truncated or re-encoded the text
+  // must fail loudly instead of reaching the judge.
+  const written = await readFile(outputPath, "utf8");
+  if (written !== EXCUSE) {
+    throw new Error("Written entry differs from the validated excuse.");
+  }
   console.log(`Wrote ${EXCUSE.length} characters to ${outputPath}`);
 }
 
